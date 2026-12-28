@@ -289,7 +289,7 @@ const WALL_TEX = wallTexture(), GLOW = glowTexture();
 /* ================= PLAYER ================= */
 const playerG = new THREE.Group(); scene.add(playerG);
 const headGeo = new THREE.SphereGeometry(1, 32, 20); headGeo.scale(0.78, 0.62, 1.15);
-const pHeadMat = new THREE.MeshPhysicalMaterial({ color: 0x5dff86, emissive: 0x1fcc4c, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0, transmission: 0.25, thickness: 1, clearcoat: 1, transparent: true, opacity: 0.95 });
+const pHeadMat = new THREE.MeshPhysicalMaterial({ color: 0x5dff86, emissive: 0x1fcc4c, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.9 });
 const pHead = new THREE.Mesh(headGeo, pHeadMat); playerG.add(pHead);
 const pCore = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshBasicMaterial({ color: 0xc8ffd6 })); pCore.position.z = 0.1; playerG.add(pCore);
 const pHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x44ff77, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -310,10 +310,10 @@ function animTail(t, amp) {
 }
 
 /* ================= RIVALS ================= */
-const rHeadMat = new THREE.MeshStandardMaterial({ color: 0xf2eeee, emissive: 0x9a8f90, emissiveIntensity: 0.55, roughness: 0.2, transparent: true, opacity: 0.72 });
+const rHeadMat = new THREE.MeshStandardMaterial({ color: 0xe8e2e2, emissive: 0x6a6062, emissiveIntensity: 0.35, roughness: 0.25, transparent: true, opacity: 0.62 });
 const rHeads = new THREE.InstancedMesh(headGeo, rHeadMat, NR); rHeads.frustumCulled = false; scene.add(rHeads);
 const tailGeo = new THREE.ConeGeometry(0.22, 5.5, 6, 1, true); tailGeo.rotateX(Math.PI / 2); tailGeo.translate(0, 0, 3.6);
-const rTailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+const rTailMat = new THREE.MeshBasicMaterial({ color: 0xd8d0d0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
 const rTails = new THREE.InstancedMesh(tailGeo, rTailMat, NR); rTails.frustumCulled = false; scene.add(rTails);
 const R_ = [];
 for (let i = 0; i < NR; i++) R_.push({});
@@ -352,7 +352,7 @@ const wcGeo = new THREE.IcosahedronGeometry(1, LOWQ ? 3 : 4);
   }
   wcGeo.computeVertexNormals();
 }
-const wcMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f2ff, emissive: 0x6c6a88, emissiveIntensity: 0.5, roughness: 0.25, transmission: 0.3, thickness: 2, clearcoat: 1, transparent: true, opacity: 0.82 });
+const wcMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f2ff, emissive: 0x6c6a88, emissiveIntensity: 0.45, roughness: 0.25, clearcoat: 1, transparent: true, opacity: 0.8 });
 const wcMesh = new THREE.InstancedMesh(wcGeo, wcMat, WC.length); wcMesh.frustumCulled = false; scene.add(wcMesh);
 const wcNuc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.45, 12, 10), new THREE.MeshStandardMaterial({ color: 0x8a70c0, emissive: 0x3a2060, roughness: .5 }), WC.length);
 wcNuc.frustumCulled = false; scene.add(wcNuc);
@@ -606,6 +606,7 @@ function hammer() {
 /* ================= UPDATE ================= */
 const dummy = new THREE.Object3D(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), fogC = new THREE.Color(), bgC = new THREE.Color();
 let shake = 0, fov = 72;
+const cam = { ox: 0, oy: 0, lag: 6.5, init: false };
 
 function updatePlayer(dt) {
   P.bumpCd -= dt; P.stun = Math.max(0, P.stun - dt);
@@ -813,16 +814,22 @@ function updateCamera(dt) {
     look = tp(L, 0, 0, tmpV2);
     camera.up.copy(F.B);
   } else {
-    const lag = 8.5 + (P.speed - 266) / 70;
-    camPos = tp(P.s - lag, P.ox * 0.78, P.oy * 0.78 + 2.1, tmpV);
+    // camera locked in tunnel space (no positional lag along the track)
+    const k = Math.min(1, dt * 7);
+    cam.ox += (P.ox * 0.8 - cam.ox) * k; cam.oy += (P.oy * 0.8 - cam.oy) * k;
+    cam.lag += ((5.6 + clamp((P.speed - 266) / 90, -0.8, 1.8)) - cam.lag) * Math.min(1, dt * 2);
+    const R = radiusAt(P.s) - 2.5, cd2 = Math.hypot(cam.ox, cam.oy + 1.5);
+    let cx = cam.ox, cy = cam.oy + 1.5; if (cd2 > R) { cx *= R / cd2; cy *= R / cd2; }
+    camPos = tp(P.s - cam.lag, cx, cy, tmpV);
     camera.up.copy(F.B);
-    look = tp(P.s + 26, P.ox * 0.45, P.oy * 0.45, tmpV2);
+    look = tp(P.s + 18, P.ox * 0.5, P.oy * 0.5 + 0.6, tmpV2);
   }
   if (state === 'menu') {
     camPos = tp(-5 + Math.sin(t * 0.2) * 3, Math.sin(t * 0.3) * 4, Math.cos(t * 0.25) * 3 + 1, tmpV);
     look = tp(40, 0, 0, tmpV2); camera.up.copy(F.B);
   }
-  camera.position.lerp(camPos, Math.min(1, dt * (state === 'race' ? 10 : 3)));
+  if (state === 'race' || state === 'countdown' || !cam.init) { camera.position.copy(camPos); cam.init = true; }
+  else camera.position.lerp(camPos, Math.min(1, dt * 3));
   if (shake > 0) { camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 2.5); }
   camera.lookAt(look);
   const tf = 70 + clamp((P.speed - 266) / 8, -6, 22);
@@ -852,11 +859,30 @@ function updateHUD(dt) {
   if (zoneT > 0) { zoneT -= dt; if (zoneT <= 0) $('zone').style.opacity = 0; }
 }
 
+/* ================= ADAPTIVE QUALITY ================= */
+const QLEVELS = [Math.min(devicePixelRatio, LOWQ ? 1.5 : 2), 1.25, 1, 0.8, 0.65];
+let qIdx = 0, ftAcc = 0, ftN = 0, bloomOn = true;
+while (qIdx < QLEVELS.length - 1 && QLEVELS[qIdx + 1] >= QLEVELS[qIdx]) qIdx++;
+function adaptQuality(rawDt) {
+  if (rawDt > 0.5) return;
+  ftAcc += rawDt; ftN++;
+  if (ftAcc < 1.5) return;
+  const fps = ftN / ftAcc; ftAcc = 0; ftN = 0;
+  if (fps < 42) {
+    if (qIdx < QLEVELS.length - 1) { qIdx++; renderer.setPixelRatio(QLEVELS[qIdx]); composer.setPixelRatio ? composer.setPixelRatio(QLEVELS[qIdx]) : 0; composer.setSize(innerWidth, innerHeight); }
+    else if (bloomOn) { bloomOn = false; bloom.enabled = false; }
+  } else if (fps > 58 && qIdx > 0 && QLEVELS[qIdx - 1] <= 1.25) {
+    qIdx--; renderer.setPixelRatio(QLEVELS[qIdx]); composer.setPixelRatio ? composer.setPixelRatio(QLEVELS[qIdx]) : 0; composer.setSize(innerWidth, innerHeight);
+  }
+}
+
 /* ================= LOOP ================= */
 let last = performance.now(), lastCount = -1;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(0.1, rawDt); last = now; t += dt;
+  adaptQuality(rawDt);
   if (state === 'countdown') {
     cd -= dt; const c = Math.ceil(cd - 0.2);
     const el = $('count');
@@ -868,6 +894,7 @@ function loop(now) {
     if (cd <= 0) { state = 'race'; lastCount = -1; el.style.transition = 'opacity .6s'; el.style.opacity = 0; setTimeout(() => el.style.transition = '', 700); P.speed = 150; }
   }
   if (state === 'race' || state === 'drill') raceTime += dt;
+  if (bloomOn) bloom.enabled = true;
   updatePlayer(dt); updateRivals(dt); updateWorld(dt); updateCamera(dt); updateHUD(dt);
   composer.render();
 }
